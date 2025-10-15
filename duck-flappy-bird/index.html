@@ -4,52 +4,83 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Duck Flappy Bird</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="game-container">
-        <div class="game-header">
-            <div class="score-container">
-                <span>Score: </span>
-                <span id="score">0</span>
-            </div>
-            <div class="high-score-container">
-                <span>High Score: </span>
-                <span id="highScore">0</span>
-            </div>
-        </div>
-        
-        <canvas id="gameCanvas"></canvas>
-        
-        <div class="controls">
-            <button id="startButton">Start Game</button>
-            <button id="customizeButton">Customize</button>
-        </div>
+    <div class="game-shell">
+        <header class="game-intro">
+            <h1>Flappy Duck</h1>
+            <p>Tap, click, or press <kbd>Space</kbd> to guide the duck through the pipes. Customize the visuals to make the skies your own.</p>
+        </header>
 
-        <div id="customizeModal" class="modal">
-            <div class="modal-content">
-                <h2>Customize Your Game</h2>
-                <div class="customization-options">
-                    <div class="option-group">
-                        <h3>Duck Customization</h3>
-                        <input type="color" id="duckColor" value="#FFD700">
-                        <input type="file" id="duckImage" accept="image/*">
-                    </div>
-                    <div class="option-group">
-                        <h3>Pipe Customization</h3>
-                        <input type="color" id="pipeColor" value="#2ecc71">
-                        <input type="file" id="pipeImage" accept="image/*">
-                    </div>
-                    <div class="option-group">
-                        <h3>Background Customization</h3>
-                        <input type="color" id="bgColor" value="#87CEEB">
-                        <input type="file" id="bgImage" accept="image/*">
-                    </div>
+        <section class="game-container">
+            <div class="game-header">
+                <div class="score-card">
+                    <span class="label">Score</span>
+                    <span id="score" class="value">0</span>
                 </div>
-                <button id="closeCustomize">Close</button>
+                <div class="score-card">
+                    <span class="label">High Score</span>
+                    <span id="highScore" class="value">0</span>
+                </div>
+            </div>
+
+            <canvas id="gameCanvas" aria-label="Duck Flappy Bird game area" role="img"></canvas>
+
+            <div class="controls">
+                <button id="startButton" class="primary">Start Game</button>
+                <button id="customizeButton" class="secondary">Customize</button>
+            </div>
+        </section>
+    </div>
+
+    <div id="customizeModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="customizeTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="customizeTitle">Personalize Your Flight</h2>
+                <button id="closeCustomize" class="icon-button" aria-label="Close customization panel">✕</button>
+            </div>
+            <div class="customization-options">
+                <div class="option-group">
+                    <h3>Duck</h3>
+                    <label class="field">
+                        <span>Body color</span>
+                        <input type="color" id="duckColor" value="#FACC15">
+                    </label>
+                    <label class="field">
+                        <span>Upload sprite</span>
+                        <input type="file" id="duckImage" accept="image/*">
+                    </label>
+                </div>
+                <div class="option-group">
+                    <h3>Pipes</h3>
+                    <label class="field">
+                        <span>Pipe color</span>
+                        <input type="color" id="pipeColor" value="#22c55e">
+                    </label>
+                    <label class="field">
+                        <span>Upload texture</span>
+                        <input type="file" id="pipeImage" accept="image/*">
+                    </label>
+                </div>
+                <div class="option-group">
+                    <h3>Background</h3>
+                    <label class="field">
+                        <span>Sky color</span>
+                        <input type="color" id="bgColor" value="#bae6fd">
+                    </label>
+                    <label class="field">
+                        <span>Upload backdrop</span>
+                        <input type="file" id="bgImage" accept="image/*">
+                    </label>
+                </div>
             </div>
         </div>
     </div>
+
     <script src="game.js"></script>
 </body>
-</html> 
+</html>

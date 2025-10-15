@@ -2,270 +2,397 @@ class DuckFlappyBird {
     constructor() {
         this.canvas = document.getElementById('gameCanvas');
         this.ctx = this.canvas.getContext('2d');
-        this.canvas.width = 400;
-        this.canvas.height = 600;
-        
-        // Game state
-        this.gameStarted = false;
-        this.gameOver = false;
-        this.score = 0;
-        this.highScore = localStorage.getItem('highScore') || 0;
-        this.pipes = [];
-        this.gap = 150;
-        this.pipeWidth = 60;
-        this.pipeSpeed = 2;
-        
-        // Duck properties
+
+        this.dimensions = { width: 420, height: 640 };
+        this.canvas.width = this.dimensions.width;
+        this.canvas.height = this.dimensions.height;
+
+        this.config = {
+            gap: 160,
+            pipeSpacing: 220,
+            pipeWidth: 64,
+            pipeSpeed: 2.2,
+            gravity: 0.45,
+            jumpStrength: -8,
+            rotationSpeed: 0.12
+        };
+
+        this.state = {
+            gameStarted: false,
+            gameOver: false,
+            score: 0,
+            highScore: parseInt(localStorage.getItem('highScore') || '0', 10)
+        };
+
         this.duck = {
-            x: 50,
+            x: 60,
             y: this.canvas.height / 2,
-            width: 40,
-            height: 40,
+            width: 44,
+            height: 36,
             velocity: 0,
-            gravity: 0.5,
-            jump: -8,
-            rotation: 0,
-            rotationSpeed: 0.1
+            rotation: 0
         };
-        
-        // Customization
+
+        this.pipes = [];
+        this.animationFrameId = null;
+
         this.customization = {
-            duckColor: '#FFD700',
-            pipeColor: '#2ecc71',
-            bgColor: '#87CEEB',
-            duckImage: null,
-            pipeImage: null,
-            bgImage: null
+            duckColor: '#FACC15',
+            pipeColor: '#22c55e',
+            bgColor: '#bae6fd',
+            duckImageData: null,
+            pipeImageData: null,
+            bgImageData: null
         };
-        
-        // Event listeners
+
+        this.assets = {
+            duck: null,
+            pipe: null,
+            background: null
+        };
+
+        this.boundGameLoop = this.gameLoop.bind(this);
+        this.boundHandlePrimaryAction = this.handlePrimaryAction.bind(this);
+        this.boundHandleKeydown = this.handleKeydown.bind(this);
+
         this.setupEventListeners();
-        
-        // Initialize game
-        this.init();
+        this.loadSavedCustomization();
+        this.resetGame();
+        this.draw();
     }
-    
-    init() {
-        this.updateHighScore();
-        this.createPipes();
-        this.loadCustomization();
-    }
-    
+
     setupEventListeners() {
-        // Game controls
-        document.addEventListener('keydown', (e) => {
-            if (e.code === 'Space') {
-                if (!this.gameStarted) {
-                    this.startGame();
-                } else if (!this.gameOver) {
-                    this.jump();
-                }
-            }
-        });
-        
-        this.canvas.addEventListener('click', () => {
-            if (!this.gameStarted) {
-                this.startGame();
-            } else if (!this.gameOver) {
-                this.jump();
-            }
-        });
-        
-        // Customization controls
+        document.addEventListener('keydown', this.boundHandleKeydown);
+        this.canvas.addEventListener('click', this.boundHandlePrimaryAction);
+        this.canvas.addEventListener('touchstart', this.boundHandlePrimaryAction, { passive: true });
+
         document.getElementById('startButton').addEventListener('click', () => this.startGame());
         document.getElementById('customizeButton').addEventListener('click', () => this.showCustomizeModal());
         document.getElementById('closeCustomize').addEventListener('click', () => this.hideCustomizeModal());
-        
-        // Customization inputs
+
         document.getElementById('duckColor').addEventListener('input', (e) => this.updateCustomization('duckColor', e.target.value));
         document.getElementById('pipeColor').addEventListener('input', (e) => this.updateCustomization('pipeColor', e.target.value));
         document.getElementById('bgColor').addEventListener('input', (e) => this.updateCustomization('bgColor', e.target.value));
-        
-        document.getElementById('duckImage').addEventListener('change', (e) => this.loadImage('duckImage', e));
-        document.getElementById('pipeImage').addEventListener('change', (e) => this.loadImage('pipeImage', e));
-        document.getElementById('bgImage').addEventListener('change', (e) => this.loadImage('bgImage', e));
+
+        document.getElementById('duckImage').addEventListener('change', (e) => this.handleImageSelection('duck', 'duckImageData', e));
+        document.getElementById('pipeImage').addEventListener('change', (e) => this.handleImageSelection('pipe', 'pipeImageData', e));
+        document.getElementById('bgImage').addEventListener('change', (e) => this.handleImageSelection('background', 'bgImageData', e));
     }
-    
-    startGame() {
-        this.gameStarted = true;
-        this.gameOver = false;
-        this.score = 0;
-        this.duck.y = this.canvas.height / 2;
-        this.duck.velocity = 0;
-        this.pipes = [];
-        this.createPipes();
-        this.gameLoop();
-    }
-    
-    createPipes() {
-        for (let i = 0; i < 3; i++) {
-            const gapY = Math.random() * (this.canvas.height - this.gap - 100) + 50;
-            this.pipes.push({
-                x: this.canvas.width + (i * 200),
-                gapY: gapY,
-                passed: false
-            });
+
+    handleKeydown(event) {
+        if (event.code === 'Space' || event.code === 'ArrowUp') {
+            event.preventDefault();
+            this.handlePrimaryAction();
+        }
+
+        if (event.code === 'Escape') {
+            this.hideCustomizeModal();
         }
     }
-    
-    jump() {
-        this.duck.velocity = this.duck.jump;
-    }
-    
-    update() {
-        if (!this.gameStarted || this.gameOver) return;
-        
-        // Update duck
-        this.duck.velocity += this.duck.gravity;
-        this.duck.y += this.duck.velocity;
-        this.duck.rotation = this.duck.velocity * this.duck.rotationSpeed;
-        
-        // Update pipes
-        this.pipes.forEach(pipe => {
-            pipe.x -= this.pipeSpeed;
-            
-            // Check for score
-            if (!pipe.passed && pipe.x < this.duck.x) {
-                this.score++;
-                pipe.passed = true;
-                this.updateHighScore();
-            }
-        });
-        
-        // Remove off-screen pipes
-        this.pipes = this.pipes.filter(pipe => pipe.x > -this.pipeWidth);
-        
-        // Add new pipes
-        if (this.pipes[this.pipes.length - 1].x < this.canvas.width - 200) {
-            const gapY = Math.random() * (this.canvas.height - this.gap - 100) + 50;
-            this.pipes.push({
-                x: this.pipes[this.pipes.length - 1].x + 200,
-                gapY: gapY,
-                passed: false
-            });
-        }
-        
-        // Check collisions
-        this.checkCollisions();
-    }
-    
-    checkCollisions() {
-        // Ground and ceiling collisions
-        if (this.duck.y + this.duck.height > this.canvas.height || this.duck.y < 0) {
-            this.gameOver = true;
+
+    handlePrimaryAction() {
+        if (!this.state.gameStarted) {
+            this.startGame();
             return;
         }
-        
-        // Pipe collisions
-        for (const pipe of this.pipes) {
-            if (this.duck.x + this.duck.width > pipe.x && 
-                this.duck.x < pipe.x + this.pipeWidth) {
-                if (this.duck.y < pipe.gapY || 
-                    this.duck.y + this.duck.height > pipe.gapY + this.gap) {
-                    this.gameOver = true;
-                    return;
-                }
-            }
+
+        if (this.state.gameOver) {
+            this.startGame();
+            return;
+        }
+
+        this.flap();
+    }
+
+    startGame() {
+        this.resetGame();
+        this.state.gameStarted = true;
+        this.state.gameOver = false;
+
+        if (this.animationFrameId) {
+            cancelAnimationFrame(this.animationFrameId);
+        }
+
+        this.animationFrameId = requestAnimationFrame(this.boundGameLoop);
+    }
+
+    resetGame() {
+        this.state.score = 0;
+        this.updateScoreDisplay();
+
+        this.duck.y = this.canvas.height / 2;
+        this.duck.velocity = 0;
+        this.duck.rotation = 0;
+
+        this.pipes = [];
+        this.populateInitialPipes();
+    }
+
+    populateInitialPipes() {
+        let offset = 0;
+        while (this.pipes.length < 3) {
+            this.pipes.push(this.createPipe(this.canvas.width + offset));
+            offset += this.config.pipeSpacing;
         }
     }
-    
-    draw() {
-        // Clear canvas
-        this.ctx.fillStyle = this.customization.bgColor;
-        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-        
-        // Draw pipes
-        this.ctx.fillStyle = this.customization.pipeColor;
-        this.pipes.forEach(pipe => {
-            // Upper pipe
-            this.ctx.fillRect(pipe.x, 0, this.pipeWidth, pipe.gapY);
-            // Lower pipe
-            this.ctx.fillRect(pipe.x, pipe.gapY + this.gap, 
-                            this.pipeWidth, this.canvas.height - pipe.gapY - this.gap);
-        });
-        
-        // Draw duck
-        this.ctx.save();
-        this.ctx.translate(this.duck.x + this.duck.width / 2, this.duck.y + this.duck.height / 2);
-        this.ctx.rotate(this.duck.rotation);
-        this.ctx.fillStyle = this.customization.duckColor;
-        this.ctx.fillRect(-this.duck.width / 2, -this.duck.height / 2, 
-                         this.duck.width, this.duck.height);
-        this.ctx.restore();
-        
-        // Draw game over message
-        if (this.gameOver) {
-            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-            this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-            this.ctx.fillStyle = 'white';
-            this.ctx.font = '30px Arial';
-            this.ctx.textAlign = 'center';
-            this.ctx.fillText('Game Over!', this.canvas.width / 2, this.canvas.height / 2);
-            this.ctx.font = '20px Arial';
-            this.ctx.fillText('Click or press Space to restart', 
-                            this.canvas.width / 2, this.canvas.height / 2 + 40);
-        }
+
+    createPipe(xPosition) {
+        const safeMargin = 80;
+        const maxGapStart = this.canvas.height - this.config.gap - safeMargin;
+        const gapY = Math.random() * maxGapStart + safeMargin;
+
+        return {
+            x: xPosition,
+            gapY,
+            passed: false
+        };
     }
-    
+
     gameLoop() {
         this.update();
         this.draw();
-        requestAnimationFrame(() => this.gameLoop());
+        this.animationFrameId = requestAnimationFrame(this.boundGameLoop);
     }
-    
-    updateHighScore() {
-        if (this.score > this.highScore) {
-            this.highScore = this.score;
-            localStorage.setItem('highScore', this.highScore);
-            document.getElementById('highScore').textContent = this.highScore;
+
+    update() {
+        if (!this.state.gameStarted || this.state.gameOver) {
+            return;
         }
-        document.getElementById('score').textContent = this.score;
+
+        this.duck.velocity += this.config.gravity;
+        this.duck.y += this.duck.velocity;
+        this.duck.rotation = Math.max(-0.6, Math.min(1.2, this.duck.velocity * this.config.rotationSpeed));
+
+        this.pipes.forEach((pipe) => {
+            pipe.x -= this.config.pipeSpeed;
+
+            if (!pipe.passed && pipe.x + this.config.pipeWidth < this.duck.x) {
+                pipe.passed = true;
+                this.incrementScore();
+            }
+        });
+
+        this.pipes = this.pipes.filter((pipe) => pipe.x + this.config.pipeWidth > 0);
+
+        const lastPipe = this.pipes[this.pipes.length - 1];
+        if (lastPipe && lastPipe.x < this.canvas.width - this.config.pipeSpacing) {
+            this.pipes.push(this.createPipe(this.canvas.width));
+        }
+
+        this.checkCollisions();
     }
-    
-    showCustomizeModal() {
-        document.getElementById('customizeModal').style.display = 'flex';
+
+    flap() {
+        this.duck.velocity = this.config.jumpStrength;
     }
-    
-    hideCustomizeModal() {
-        document.getElementById('customizeModal').style.display = 'none';
+
+    checkCollisions() {
+        if (this.duck.y + this.duck.height > this.canvas.height || this.duck.y < 0) {
+            this.endGame();
+            return;
+        }
+
+        for (const pipe of this.pipes) {
+            const withinPipe = this.duck.x + this.duck.width > pipe.x && this.duck.x < pipe.x + this.config.pipeWidth;
+            const withinGap = this.duck.y > pipe.gapY && this.duck.y + this.duck.height < pipe.gapY + this.config.gap;
+
+            if (withinPipe && !withinGap) {
+                this.endGame();
+                return;
+            }
+        }
     }
-    
+
+    endGame() {
+        this.state.gameOver = true;
+        this.state.gameStarted = false;
+        this.updateHighScore();
+    }
+
+    incrementScore() {
+        this.state.score += 1;
+        this.updateScoreDisplay();
+    }
+
+    updateScoreDisplay() {
+        document.getElementById('score').textContent = this.state.score;
+        document.getElementById('highScore').textContent = this.state.highScore;
+    }
+
+    updateHighScore() {
+        if (this.state.score > this.state.highScore) {
+            this.state.highScore = this.state.score;
+            localStorage.setItem('highScore', this.state.highScore);
+        }
+        this.updateScoreDisplay();
+    }
+
+    draw() {
+        this.drawBackground();
+        this.drawPipes();
+        this.drawDuck();
+        this.drawOverlayText();
+    }
+
+    drawBackground() {
+        if (this.assets.background) {
+            this.ctx.drawImage(this.assets.background, 0, 0, this.canvas.width, this.canvas.height);
+            return;
+        }
+
+        this.ctx.fillStyle = this.customization.bgColor;
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+
+    drawPipes() {
+        this.pipes.forEach((pipe) => {
+            if (this.assets.pipe) {
+                const scale = this.config.pipeWidth / this.assets.pipe.width;
+                const upperHeight = pipe.gapY;
+                const lowerHeight = this.canvas.height - (pipe.gapY + this.config.gap);
+
+                this.ctx.save();
+                this.ctx.translate(pipe.x, 0);
+                this.ctx.scale(scale, upperHeight / this.assets.pipe.height);
+                this.ctx.drawImage(this.assets.pipe, 0, 0);
+                this.ctx.restore();
+
+                this.ctx.save();
+                this.ctx.translate(pipe.x, pipe.gapY + this.config.gap);
+                this.ctx.scale(scale, lowerHeight / this.assets.pipe.height);
+                this.ctx.drawImage(this.assets.pipe, 0, 0);
+                this.ctx.restore();
+            } else {
+                this.ctx.fillStyle = this.customization.pipeColor;
+                this.ctx.fillRect(pipe.x, 0, this.config.pipeWidth, pipe.gapY);
+                this.ctx.fillRect(
+                    pipe.x,
+                    pipe.gapY + this.config.gap,
+                    this.config.pipeWidth,
+                    this.canvas.height - pipe.gapY - this.config.gap
+                );
+            }
+        });
+    }
+
+    drawDuck() {
+        this.ctx.save();
+        this.ctx.translate(this.duck.x + this.duck.width / 2, this.duck.y + this.duck.height / 2);
+        this.ctx.rotate(this.duck.rotation);
+
+        if (this.assets.duck) {
+            const scale = this.duck.width / this.assets.duck.width;
+            this.ctx.scale(scale, this.duck.height / this.assets.duck.height);
+            this.ctx.drawImage(this.assets.duck, -this.assets.duck.width / 2, -this.assets.duck.height / 2);
+        } else {
+            this.ctx.fillStyle = this.customization.duckColor;
+            this.ctx.beginPath();
+            this.ctx.ellipse(0, 0, this.duck.width / 2, this.duck.height / 2, 0, 0, Math.PI * 2);
+            this.ctx.fill();
+        }
+
+        this.ctx.restore();
+    }
+
+    drawOverlayText() {
+        this.ctx.save();
+        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        this.ctx.font = '20px "Nunito", sans-serif';
+        this.ctx.textAlign = 'center';
+
+        if (!this.state.gameStarted && !this.state.gameOver) {
+            this.ctx.fillText('Tap or press Space to start', this.canvas.width / 2, this.canvas.height / 2);
+        }
+
+        if (this.state.gameOver) {
+            this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+            this.ctx.fillStyle = '#ffffff';
+            this.ctx.font = '32px "Nunito", sans-serif';
+            this.ctx.fillText('Game Over', this.canvas.width / 2, this.canvas.height / 2 - 16);
+            this.ctx.font = '20px "Nunito", sans-serif';
+            this.ctx.fillText('Click or press Space to play again', this.canvas.width / 2, this.canvas.height / 2 + 20);
+        }
+
+        this.ctx.restore();
+    }
+
     updateCustomization(key, value) {
         this.customization[key] = value;
+        this.saveCustomization();
+        this.draw();
+    }
+
+    saveCustomization() {
         localStorage.setItem('customization', JSON.stringify(this.customization));
     }
-    
-    loadImage(key, event) {
-        const file = event.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => {
-                    this.customization[key] = img;
-                    localStorage.setItem('customization', JSON.stringify(this.customization));
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
+
+    handleImageSelection(assetKey, customizationKey, event) {
+        const [file] = event.target.files;
+        if (!file) {
+            return;
         }
+
+        const reader = new FileReader();
+        reader.onload = (loadEvent) => {
+            const dataUrl = loadEvent.target.result;
+            this.setImageAsset(assetKey, dataUrl);
+            this.customization[customizationKey] = dataUrl;
+            this.saveCustomization();
+        };
+        reader.readAsDataURL(file);
     }
-    
-    loadCustomization() {
+
+    setImageAsset(assetKey, dataUrl) {
+        const image = new Image();
+        image.onload = () => {
+            this.assets[assetKey] = image;
+            this.draw();
+        };
+        image.src = dataUrl;
+    }
+
+    loadSavedCustomization() {
         const saved = localStorage.getItem('customization');
-        if (saved) {
+        if (!saved) {
+            this.updateScoreDisplay();
+            return;
+        }
+
+        try {
             const customization = JSON.parse(saved);
-            Object.assign(this.customization, customization);
-            
-            // Update UI
+            this.customization = { ...this.customization, ...customization };
+
             document.getElementById('duckColor').value = this.customization.duckColor;
             document.getElementById('pipeColor').value = this.customization.pipeColor;
             document.getElementById('bgColor').value = this.customization.bgColor;
+
+            if (this.customization.duckImageData) {
+                this.setImageAsset('duck', this.customization.duckImageData);
+            }
+
+            if (this.customization.pipeImageData) {
+                this.setImageAsset('pipe', this.customization.pipeImageData);
+            }
+
+            if (this.customization.bgImageData) {
+                this.setImageAsset('background', this.customization.bgImageData);
+            }
+        } catch (error) {
+            console.warn('Failed to load saved customization', error);
         }
+
+        this.updateScoreDisplay();
+    }
+
+    showCustomizeModal() {
+        document.getElementById('customizeModal').style.display = 'flex';
+    }
+
+    hideCustomizeModal() {
+        document.getElementById('customizeModal').style.display = 'none';
     }
 }
 
-// Initialize game when the page loads
-window.onload = () => {
+window.addEventListener('load', () => {
     new DuckFlappyBird();
-}; 
+});
