@@ -16,25 +16,44 @@ class DuckFlappyBird {
             jumpStrength: -8,
             rotationSpeed: 0.12
         };
+        this.baseConfig = { ...this.config };
+
+        let storedHighScore = '0';
+        try {
+            storedHighScore = localStorage.getItem('highScore') || '0';
+        } catch (error) {
+            console.warn('Unable to read saved high score', error);
+        }
 
         this.state = {
             gameStarted: false,
             gameOver: false,
             score: 0,
-            highScore: parseInt(localStorage.getItem('highScore') || '0', 10)
+            highScore: parseInt(storedHighScore, 10)
+        };
+
+        this.accessibilitySettings = {
+            enabled: false,
+            reducedMotion: false
+        };
+
+        this.baseDuck = {
+            width: 44,
+            height: 36
         };
 
         this.duck = {
             x: 60,
             y: this.canvas.height / 2,
-            width: 44,
-            height: 36,
+            width: this.baseDuck.width,
+            height: this.baseDuck.height,
             velocity: 0,
             rotation: 0
         };
 
         this.pipes = [];
         this.animationFrameId = null;
+        this.holdInterval = null;
 
         this.customization = {
             duckColor: '#FACC15',
@@ -54,17 +73,31 @@ class DuckFlappyBird {
         this.boundGameLoop = this.gameLoop.bind(this);
         this.boundHandlePrimaryAction = this.handlePrimaryAction.bind(this);
         this.boundHandleKeydown = this.handleKeydown.bind(this);
+        this.boundHandleKeyup = this.handleKeyup.bind(this);
+        this.boundStartHold = this.startHoldInput.bind(this);
+        this.boundStopHold = this.stopHoldInput.bind(this);
 
         this.setupEventListeners();
         this.loadSavedCustomization();
+        this.loadAccessibilitySettings();
+        this.applyAccessibilitySettings();
         this.resetGame();
         this.draw();
     }
 
     setupEventListeners() {
         document.addEventListener('keydown', this.boundHandleKeydown);
-        this.canvas.addEventListener('click', this.boundHandlePrimaryAction);
-        this.canvas.addEventListener('touchstart', this.boundHandlePrimaryAction, { passive: true });
+        document.addEventListener('keyup', this.boundHandleKeyup);
+
+        this.canvas.addEventListener('mousedown', this.boundStartHold);
+        document.addEventListener('mouseup', this.boundStopHold);
+        this.canvas.addEventListener('touchstart', this.boundStartHold, { passive: true });
+        document.addEventListener('touchend', this.boundStopHold);
+        this.canvas.addEventListener('click', (event) => {
+            if (!this.accessibilitySettings.enabled) {
+                this.boundHandlePrimaryAction(event);
+            }
+        });
 
         document.getElementById('startButton').addEventListener('click', () => this.startGame());
         document.getElementById('customizeButton').addEventListener('click', () => this.showCustomizeModal());
@@ -77,16 +110,59 @@ class DuckFlappyBird {
         document.getElementById('duckImage').addEventListener('change', (e) => this.handleImageSelection('duck', 'duckImageData', e));
         document.getElementById('pipeImage').addEventListener('change', (e) => this.handleImageSelection('pipe', 'pipeImageData', e));
         document.getElementById('bgImage').addEventListener('change', (e) => this.handleImageSelection('background', 'bgImageData', e));
+
+        document.getElementById('accessibilityToggle').addEventListener('change', (e) => {
+            this.toggleAccessibilityMode(e.target.checked);
+        });
+
+        document.getElementById('reducedMotionToggle').addEventListener('change', (e) => {
+            this.toggleReducedMotion(e.target.checked);
+        });
+
+        document.getElementById('resetAccessibility').addEventListener('click', () => {
+            this.resetAccessibilitySettings();
+        });
     }
 
     handleKeydown(event) {
         if (event.code === 'Space' || event.code === 'ArrowUp') {
             event.preventDefault();
-            this.handlePrimaryAction();
+            if (this.accessibilitySettings.enabled) {
+                this.startHoldInput();
+            } else {
+                this.handlePrimaryAction();
+            }
         }
 
         if (event.code === 'Escape') {
             this.hideCustomizeModal();
+        }
+    }
+
+    handleKeyup(event) {
+        if (event.code === 'Space' || event.code === 'ArrowUp') {
+            this.stopHoldInput();
+        }
+    }
+
+    startHoldInput() {
+        if (!this.accessibilitySettings.enabled) {
+            this.handlePrimaryAction();
+            return;
+        }
+
+        if (this.holdInterval) {
+            return;
+        }
+
+        this.handlePrimaryAction();
+        this.holdInterval = setInterval(() => this.flap(), 220);
+    }
+
+    stopHoldInput() {
+        if (this.holdInterval) {
+            clearInterval(this.holdInterval);
+            this.holdInterval = null;
         }
     }
 
@@ -161,7 +237,9 @@ class DuckFlappyBird {
 
         this.duck.velocity += this.config.gravity;
         this.duck.y += this.duck.velocity;
-        this.duck.rotation = Math.max(-0.6, Math.min(1.2, this.duck.velocity * this.config.rotationSpeed));
+        const rotationMax = this.accessibilitySettings.reducedMotion ? 0.8 : 1.2;
+        const rotationMin = this.accessibilitySettings.reducedMotion ? -0.4 : -0.6;
+        this.duck.rotation = Math.max(rotationMin, Math.min(rotationMax, this.duck.velocity * this.config.rotationSpeed));
 
         this.pipes.forEach((pipe) => {
             pipe.x -= this.config.pipeSpeed;
@@ -206,6 +284,7 @@ class DuckFlappyBird {
     endGame() {
         this.state.gameOver = true;
         this.state.gameStarted = false;
+        this.stopHoldInput();
         this.updateHighScore();
     }
 
@@ -217,14 +296,114 @@ class DuckFlappyBird {
     updateScoreDisplay() {
         document.getElementById('score').textContent = this.state.score;
         document.getElementById('highScore').textContent = this.state.highScore;
+        const badge = document.getElementById('scoreBadge');
+        if (badge) {
+            badge.style.display = this.accessibilitySettings.enabled ? 'inline-flex' : 'none';
+            badge.setAttribute('aria-hidden', this.accessibilitySettings.enabled ? 'false' : 'true');
+        }
     }
 
     updateHighScore() {
         if (this.state.score > this.state.highScore) {
             this.state.highScore = this.state.score;
-            localStorage.setItem('highScore', this.state.highScore);
+            try {
+                localStorage.setItem('highScore', this.state.highScore);
+            } catch (error) {
+                console.warn('Unable to save high score', error);
+            }
         }
         this.updateScoreDisplay();
+    }
+
+    toggleAccessibilityMode(enabled) {
+        this.accessibilitySettings.enabled = enabled;
+        console.log(`Accessibility mode ${enabled ? 'enabled' : 'disabled'}`);
+        this.saveAccessibilitySettings();
+        this.applyAccessibilitySettings();
+        this.resetGame();
+        this.state.gameStarted = false;
+        this.stopHoldInput();
+    }
+
+    toggleReducedMotion(enabled) {
+        this.accessibilitySettings.reducedMotion = enabled;
+        console.log(`Reduced motion ${enabled ? 'enabled' : 'disabled'}`);
+        this.saveAccessibilitySettings();
+        this.applyAccessibilitySettings();
+    }
+
+    resetAccessibilitySettings() {
+        this.accessibilitySettings = { enabled: false, reducedMotion: false };
+        this.saveAccessibilitySettings();
+        this.applyAccessibilitySettings();
+        this.resetGame();
+        this.state.gameStarted = false;
+        this.stopHoldInput();
+    }
+
+    saveAccessibilitySettings() {
+        try {
+            localStorage.setItem('gameSettings.accessibility.v1', JSON.stringify(this.accessibilitySettings));
+        } catch (error) {
+            console.warn('Unable to save accessibility settings', error);
+        }
+    }
+
+    loadAccessibilitySettings() {
+        let saved = null;
+        try {
+            saved = localStorage.getItem('gameSettings.accessibility.v1');
+        } catch (error) {
+            console.warn('Unable to read accessibility settings', error);
+        }
+
+        if (saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                this.accessibilitySettings = { ...this.accessibilitySettings, ...parsed };
+            } catch (error) {
+                console.warn('Unable to load accessibility settings', error);
+            }
+        }
+        this.syncAccessibilityUI();
+    }
+
+    syncAccessibilityUI() {
+        const accessibilityToggle = document.getElementById('accessibilityToggle');
+        const reducedMotionToggle = document.getElementById('reducedMotionToggle');
+        const hudBadge = document.getElementById('accessibilityBadge');
+
+        if (accessibilityToggle) {
+            accessibilityToggle.checked = this.accessibilitySettings.enabled;
+        }
+
+        if (reducedMotionToggle) {
+            reducedMotionToggle.checked = this.accessibilitySettings.reducedMotion;
+        }
+
+        if (hudBadge) {
+            hudBadge.style.display = this.accessibilitySettings.enabled ? 'inline-flex' : 'none';
+        }
+
+        this.updateScoreDisplay();
+    }
+
+    applyAccessibilitySettings() {
+        document.body.classList.toggle('accessibility-mode', this.accessibilitySettings.enabled);
+        document.body.classList.toggle('reduced-motion', this.accessibilitySettings.reducedMotion);
+
+        this.config = { ...this.baseConfig };
+        const gapMultiplier = this.accessibilitySettings.enabled ? 1.1 : 1;
+        this.config.gap = this.baseConfig.gap * gapMultiplier;
+        this.config.pipeSpeed = this.baseConfig.pipeSpeed * (this.accessibilitySettings.enabled ? 0.8 : 1);
+        this.config.rotationSpeed = this.baseConfig.rotationSpeed * (this.accessibilitySettings.reducedMotion ? 0.75 : 1);
+
+        const sizeMultiplier = this.accessibilitySettings.enabled ? 1.1 : 1;
+        this.duck.width = this.baseDuck.width * sizeMultiplier;
+        this.duck.height = this.baseDuck.height * sizeMultiplier;
+
+        this.syncAccessibilityUI();
+        this.draw();
     }
 
     draw() {
@@ -240,7 +419,8 @@ class DuckFlappyBird {
             return;
         }
 
-        this.ctx.fillStyle = this.customization.bgColor;
+        const fallbackColor = this.accessibilitySettings.enabled ? '#e5e7eb' : this.customization.bgColor;
+        this.ctx.fillStyle = fallbackColor;
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
 
@@ -264,8 +444,17 @@ class DuckFlappyBird {
                 this.ctx.restore();
             } else {
                 this.ctx.fillStyle = this.customization.pipeColor;
+                this.ctx.strokeStyle = this.accessibilitySettings.enabled ? '#0b0f1a' : 'transparent';
+                this.ctx.lineWidth = this.accessibilitySettings.enabled ? 3 : 0;
                 this.ctx.fillRect(pipe.x, 0, this.config.pipeWidth, pipe.gapY);
+                this.ctx.strokeRect(pipe.x, 0, this.config.pipeWidth, pipe.gapY);
                 this.ctx.fillRect(
+                    pipe.x,
+                    pipe.gapY + this.config.gap,
+                    this.config.pipeWidth,
+                    this.canvas.height - pipe.gapY - this.config.gap
+                );
+                this.ctx.strokeRect(
                     pipe.x,
                     pipe.gapY + this.config.gap,
                     this.config.pipeWidth,
@@ -286,9 +475,12 @@ class DuckFlappyBird {
             this.ctx.drawImage(this.assets.duck, -this.assets.duck.width / 2, -this.assets.duck.height / 2);
         } else {
             this.ctx.fillStyle = this.customization.duckColor;
+            this.ctx.strokeStyle = this.accessibilitySettings.enabled ? '#0b0f1a' : 'transparent';
+            this.ctx.lineWidth = this.accessibilitySettings.enabled ? 3 : 0;
             this.ctx.beginPath();
             this.ctx.ellipse(0, 0, this.duck.width / 2, this.duck.height / 2, 0, 0, Math.PI * 2);
             this.ctx.fill();
+            this.ctx.stroke();
         }
 
         this.ctx.restore();
@@ -296,12 +488,15 @@ class DuckFlappyBird {
 
     drawOverlayText() {
         this.ctx.save();
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        this.ctx.fillStyle = this.accessibilitySettings.enabled ? '#0b0f1a' : 'rgba(0, 0, 0, 0.45)';
         this.ctx.font = '20px "Nunito", sans-serif';
         this.ctx.textAlign = 'center';
 
         if (!this.state.gameStarted && !this.state.gameOver) {
-            this.ctx.fillText('Tap or press Space to start', this.canvas.width / 2, this.canvas.height / 2);
+            const prompt = this.accessibilitySettings.enabled
+                ? 'Hold Space or click to start (Accessibility Mode)'
+                : 'Tap or press Space to start';
+            this.ctx.fillText(prompt, this.canvas.width / 2, this.canvas.height / 2);
         }
 
         if (this.state.gameOver) {
@@ -352,7 +547,13 @@ class DuckFlappyBird {
     }
 
     loadSavedCustomization() {
-        const saved = localStorage.getItem('customization');
+        let saved = null;
+        try {
+            saved = localStorage.getItem('customization');
+        } catch (error) {
+            console.warn('Failed to read customization', error);
+        }
+
         if (!saved) {
             this.updateScoreDisplay();
             return;
