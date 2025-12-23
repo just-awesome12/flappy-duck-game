@@ -13,22 +13,47 @@
     <div class="game-shell">
         <header class="game-intro">
             <h1>Flappy Duck</h1>
-            <p>Tap, click, or press <kbd>Space</kbd> to guide the duck through the pipes. Customize the visuals to make the skies your own.</p>
+            <p>Tap, click, or press <kbd>Space</kbd> to guide the duck through the pipes. Turn on Accessibility Mode for hold-to-fly, slower pacing, and high-contrast visuals.</p>
         </header>
 
         <section class="game-container">
             <div class="game-header">
                 <div class="score-card">
                     <span class="label">Score</span>
-                    <span id="score" class="value">0</span>
+                    <span class="value">
+                        <span id="score" class="value-number">0</span>
+                        <span id="scoreBadge" class="score-badge" aria-live="polite" aria-label="Accessibility score badge">A11Y</span>
+                    </span>
                 </div>
                 <div class="score-card">
                     <span class="label">High Score</span>
                     <span id="highScore" class="value">0</span>
                 </div>
+                <div class="accessibility-panel" role="group" aria-label="Accessibility settings">
+                    <label class="switch">
+                        <input type="checkbox" id="accessibilityToggle" aria-label="Accessibility Mode">
+                        <span class="switch-slider" aria-hidden="true"></span>
+                        <span class="switch-copy">
+                            <span class="title">Accessibility Mode</span>
+                            <span class="description">Hold to fly, slower pace, high contrast</span>
+                        </span>
+                    </label>
+                    <label class="switch">
+                        <input type="checkbox" id="reducedMotionToggle" aria-label="Reduced motion">
+                        <span class="switch-slider" aria-hidden="true"></span>
+                        <span class="switch-copy">
+                            <span class="title">Reduced Motion</span>
+                            <span class="description">Simpler visuals, steady camera</span>
+                        </span>
+                    </label>
+                    <button id="resetAccessibility" class="tertiary" type="button">Reset to defaults</button>
+                </div>
             </div>
 
             <canvas id="gameCanvas" aria-label="Duck Flappy Bird game area" role="img"></canvas>
+            <div class="hud">
+                <span id="accessibilityBadge" class="hud-badge" aria-live="polite">Accessibility ON</span>
+            </div>
 
             <div class="controls">
                 <button id="startButton" class="primary">Start Game</button>
