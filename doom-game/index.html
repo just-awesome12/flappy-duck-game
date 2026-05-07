@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>DoomDuck — Raycaster FPS</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ============================================================
+     CHARACTER CUSTOMIZATION SCREEN
+============================================================ -->
+<div id="customizeScreen" class="screen">
+  <div class="customize-box">
+    <h1 class="title">DOOMDUCK</h1>
+    <p class="subtitle">Customize Your Warrior</p>
+
+    <div class="preview-wrap">
+      <canvas id="heroPreview" width="120" height="160"></canvas>
+    </div>
+
+    <div class="form-grid">
+      <label>Name
+        <input id="heroName" type="text" maxlength="16" value="DuckSlayer" />
+      </label>
+
+      <label>Body Color
+        <input id="bodyColor" type="color" value="#f5c518" />
+      </label>
+
+      <label>Armor Color
+        <input id="armorColor" type="color" value="#cc3300" />
+      </label>
+
+      <label>Eye Style
+        <select id="eyeStyle">
+          <option value="angry">Angry</option>
+          <option value="cool">Cool</option>
+          <option value="silly">Silly</option>
+          <option value="laser">Laser</option>
+        </select>
+      </label>
+
+      <label>Weapon
+        <select id="weaponChoice">
+          <option value="shotgun">Shotgun</option>
+          <option value="plasma">Plasma Rifle</option>
+          <option value="chainsaw">Chainsaw</option>
+          <option value="rocket">Rocket Launcher</option>
+        </select>
+      </label>
+
+      <label>Difficulty
+        <select id="difficulty">
+          <option value="easy">Easy</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Hard</option>
+          <option value="nightmare">Nightmare</option>
+        </select>
+      </label>
+    </div>
+
+    <button id="startBtn" class="btn-primary">START GAME</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     GAME SCREEN
+============================================================ -->
+<div id="gameScreen" class="screen hidden">
+  <div id="hud">
+    <div id="hudLeft">
+      <span id="hudName"></span>
+      <span id="hudWeapon"></span>
+    </div>
+    <div id="hudCenter">
+      <div class="hud-bar-label">HP</div>
+      <div class="hud-bar-wrap"><div id="hpBar" class="hud-bar hp-bar"></div></div>
+      <div class="hud-bar-label">AMMO</div>
+      <div class="hud-bar-wrap"><div id="ammoBar" class="hud-bar ammo-bar"></div></div>
+    </div>
+    <div id="hudRight">
+      <span id="hudScore">SCORE: 0</span>
+      <span id="hudKills">KILLS: 0</span>
+    </div>
+  </div>
+
+  <div id="gameArea">
+    <canvas id="gameCanvas"></canvas>
+    <div id="crosshair">+</div>
+
+    <!-- weapon sprite overlay -->
+    <canvas id="weaponCanvas"></canvas>
+
+    <!-- flash overlay for damage/pickup -->
+    <div id="flash"></div>
+
+    <!-- minimap -->
+    <canvas id="minimap"></canvas>
+  </div>
+
+  <!-- Mobile controls -->
+  <div id="mobileControls">
+    <div id="leftPad">
+      <button class="dpad-btn" id="btnUp">▲</button>
+      <div class="dpad-row">
+        <button class="dpad-btn" id="btnLeft">◀</button>
+        <button class="dpad-btn dpad-center" id="btnDown2">▼</button>
+        <button class="dpad-btn" id="btnRight">▶</button>
+      </div>
+    </div>
+
+    <div id="rightPad">
+      <button class="action-btn" id="btnFire">🔥 FIRE</button>
+      <button class="action-btn secondary" id="btnBack">MENU</button>
+    </div>
+
+    <!-- look joystick -->
+    <div id="lookPad">
+      <button class="dpad-btn" id="btnLookLeft">↺</button>
+      <button class="dpad-btn" id="btnLookRight">↻</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     GAME OVER / WIN SCREEN
+============================================================ -->
+<div id="endScreen" class="screen hidden">
+  <div class="end-box">
+    <h2 id="endTitle">GAME OVER</h2>
+    <p id="endMessage"></p>
+    <div id="endStats"></div>
+    <button id="retryBtn" class="btn-primary">PLAY AGAIN</button>
+    <button id="menuBtn" class="btn-secondary">MAIN MENU</button>
+  </div>
+</div>
+
+<script src="customize.js"></script>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
